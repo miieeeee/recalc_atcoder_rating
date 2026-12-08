@@ -21,7 +21,7 @@
       <section class="hero" aria-labelledby="hero-title">
         <p class="eyebrow">ATCODER ALGORITHM RATING</p>
         <h1 id="hero-title">レートの軌跡を、<br><span>もう一度計算する。</span></h1>
-        <p class="hero-copy">ユーザー名を入力するだけで、公開Performanceからレートを再集計。ABC430以降の履歴と公式値との差を、グラフで確認できます。</p>
+        <p class="hero-copy">BAN・退会者を現在の結果一覧から除外し、ABC430以降のPerformanceを時系列で再計算。新しいレートとの差をグラフで確認できます。</p>
 
         <form id="search-form" class="search" novalidate>
           <label for="username">AtCoder ユーザー名</label>
@@ -44,9 +44,9 @@
           <p>新しい成績ほど強く反映し、参加回数補正と低レート補正を適用します。</p>
         </div>
         <div class="steps">
-          <article><span>01</span><h2>履歴を取得</h2><p>公開されているAlgorithm部門のrated履歴だけを読み込みます。</p></article>
-          <article><span>02</span><h2>公式式で再集計</h2><p>Performanceを時系列順に積み上げ、各時点のレートを求めます。</p></article>
-          <article><span>03</span><h2>差分を可視化</h2><p>公式レートと再集計値をグラフとコンテスト一覧で比較します。</p></article>
+          <article><span>01</span><h2>削除者を除外</h2><p>現在の結果一覧に残るrated参加者だけで順位と参加者集合を作り直します。</p></article>
+          <article><span>02</span><h2>Performance再計算</h2><p>参加者全員の直前内部レートから、各コンテストを時系列で再生します。</p></article>
+          <article><span>03</span><h2>差分を可視化</h2><p>新しいPerformanceとレートを、従来の公式値と比較します。</p></article>
         </div>
       </section>
 
@@ -84,7 +84,7 @@
           <div class="panel-heading"><div><p class="panel-kicker">CONTEST LOG</p><h3>コンテスト履歴</h3></div><p>水色の行はABC430以降</p></div>
           <div class="table-scroll">
             <table>
-              <thead><tr><th>コンテスト</th><th>Performance</th><th>公式</th><th>再集計</th><th>差</th></tr></thead>
+              <thead><tr><th>コンテスト</th><th>Performance（旧 → 新）</th><th>公式</th><th>再計算</th><th>差</th></tr></thead>
               <tbody id="history-body"></tbody>
             </table>
           </div>
@@ -93,11 +93,11 @@
 
       <section class="notice" aria-labelledby="notice-title">
         <span aria-hidden="true">i</span>
-        <div><h2 id="notice-title">このサイトの計算範囲</h2><p>取得時点で公開されているPerformanceを公式式で再集計します。BAN・退会者を除いた順位表から内部パフォーマンスそのものを再生成する完全再計算は、リポジトリのCLI版を使用してください。データ取得にはAtCoder Problemsの公開プロキシを利用しています。</p></div>
+        <div><h2 id="notice-title">このサイトの計算範囲</h2><p>ABC430以降について、現在の公開結果から消えたユーザーを除外し、元のrated対象者集合を維持したまま内部Performanceとレートを時系列で再計算します。結果一覧にはac-predictor公開データ、履歴表示にはAtCoder Problemsの公開プロキシを利用しています。</p></div>
       </section>
     </main>
 
-    <footer><p>Unofficial tool. Not affiliated with AtCoder Inc.</p><p>Recalculation period starts at <time datetime="2025-11-01">ABC430 · 2025.11.01</time></p></footer>
+    <footer><p>Unofficial tool. Not affiliated with AtCoder Inc.</p><p id="data-updated">再計算データを確認中</p><p>From <time datetime="2025-11-01">ABC430 · 2025.11.01</time></p></footer>
     <script type="module" src="./app.mjs"></script>
   </body>
 </html>

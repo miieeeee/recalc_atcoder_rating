@@ -45,6 +45,25 @@ export function recalculateHistory(history) {
   });
 }
 
+export function applyRecalculatedData(history, records) {
+  const byContest = new Map(records.map((record) => [record.c, record]));
+  return algorithmHistory(history).map((item) => {
+    const contestId = String(item.ContestScreenName).split(".")[0];
+    const record = byContest.get(contestId);
+    const isPeriod = new Date(item.StartTime) >= new Date(RECALC_START);
+    return {
+      ...item,
+      RecalculatedRating: record ? Number(record.r) : Number(item.NewRating),
+      RecalculatedPerformance: record ? Number(record.p) : Number(item.Performance),
+      RecalculatedInnerPerformance: record ? Number(record.i) : Number(item.InnerPerformance),
+      Difference: record ? Number(record.r) - Number(item.NewRating) : 0,
+      PerformanceDifference: record ? Number(record.p) - Number(item.Performance) : 0,
+      IsRecalculationPeriod: isPeriod,
+      HasRecalculatedData: Boolean(record),
+    };
+  });
+}
+
 export function ratingColor(rating) {
   if (rating >= 3200) return "#e7e7e7";
   if (rating >= 2800) return "#ef4444";

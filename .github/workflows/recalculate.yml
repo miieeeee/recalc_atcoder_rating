@@ -1,0 +1,47 @@
+name: Recalculate rating data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 18 * * 1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recalculate-rating-data
+  cancel-in-progress: false
+
+jobs:
+  recalculate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Restore immutable baseline histories
+        uses: actions/cache@v4
+        with:
+          path: .cache/recalc-rating/histories
+          key: rating-histories-v1-${{ runner.os }}
+      - name: Recalculate from current public results
+        run: >-
+          PYTHONPATH=src python3 -m recalc_rating build-web-data
+          --from abc430
+          --output-dir docs/data
+          --cache-dir .cache/recalc-rating
+          --workers 8
+          --interval 0.2
+      - name: Commit generated data
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "No generated data changes"
+          else
+            git commit -m "Update recalculated rating data"
+            git push origin HEAD:main
+          fi

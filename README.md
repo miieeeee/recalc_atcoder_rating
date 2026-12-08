@@ -4,11 +4,19 @@ AtCoder のアルゴリズム部門について、指定期間のレート更新
 
 ## GitHub Pages版
 
-`docs/` には、AtCoderユーザー名を入力すると公開Performanceからレートを再集計し、公式値との差と推移グラフを表示する静的サイトが含まれています。AtCoder本体はブラウザ向けCORSを提供していないため、履歴取得にはAtCoder Problemsの公開プロキシを利用します。
+`docs/` には、AtCoderユーザー名を入力すると、BAN・退会者を現在の結果から除外して再計算したPerformance・レートと、従来の公式値との差や推移グラフを表示する静的サイトが含まれています。
 
 `.github/workflows/pages.yml` にデプロイ設定があります。GitHubリポジトリの **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定すると、`main` または `master` へのpushで自動公開されます。
 
-サイト版は公開済みPerformanceからユーザー単位のレートを再集計します。BAN・退会ユーザーを除いた順位表から内部パフォーマンスまで再生成する場合は、以下のCLI版を使用してください。
+`.github/workflows/recalculate.yml` が現在の公開結果と全rated参加者の履歴を取得し、ABC430以降を時系列で再生します。生成結果はユーザー名の先頭文字ごとに `docs/data/` へ分割されるため、ブラウザでは必要な部分だけを取得します。結果一覧にはac-predictor公開データ、ユーザー履歴表示にはAtCoder Problemsの公開プロキシを利用します。
+
+ローカルでPages用データを生成する場合:
+
+```bash
+PYTHONPATH=src python3 -m recalc_rating build-web-data \
+  --from abc430 \
+  --output-dir docs/data
+```
 
 ## 実装しているルール
 

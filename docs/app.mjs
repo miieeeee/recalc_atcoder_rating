@@ -1,10 +1,11 @@
 import {
   RECALC_START,
+  applyRecalculatedData,
   ratingColor,
-  recalculateHistory,
 } from "./rating.mjs";
 
 const API_BASE = "https://kenkoooo.com/atcoder/proxy/users";
+const DATA_BASE = "./data";
 const USER_PATTERN = /^[A-Za-z0-9_]{1,32}$/;
 
 const form = document.querySelector("#search-form");
@@ -89,6 +90,26 @@ async function fetchHistory(user) {
   return data;
 }
 
+function dataShard(user) {
+  const first = user.slice(0, 1).toLowerCase();
+  return /^[a-z0-9]$/.test(first) ? first : "_";
+}
+
+async function fetchRecalculatedUser(user) {
+  const manifestResponse = await fetch(`${DATA_BASE}/manifest.json`, { cache: "no-cache" });
+  if (!manifestResponse.ok) {
+    throw new Error("再計算データを準備中です。しばらくしてから再度お試しください。");
+  }
+  const manifest = await manifestResponse.json();
+  const shard = dataShard(user);
+  if (!manifest.shards.includes(shard)) return { records: [], manifest };
+  const response = await fetch(`${DATA_BASE}/users-${shard}.json`);
+  if (!response.ok) throw new Error("再計算データの取得に失敗しました。");
+  const users = await response.json();
+  const canonical = Object.keys(users).find((name) => name.toLowerCase() === user.toLowerCase());
+  return { records: canonical ? users[canonical] : [], manifest };
+}
+
 function renderSummary(user, rows) {
   const latest = rows.at(-1);
   const targetRows = rows.filter((row) => row.IsRecalculationPeriod);
@@ -125,7 +146,13 @@ function renderTable(rows) {
     contestCell.append(contest, date);
 
     const performanceCell = document.createElement("td");
-    performanceCell.textContent = Number(row.Performance).toLocaleString("ja-JP");
+    const originalPerformance = Number(row.Performance);
+    const recalculatedPerformance = Number(row.RecalculatedPerformance);
+    performanceCell.textContent = originalPerformance === recalculatedPerformance
+      ? originalPerformance.toLocaleString("ja-JP")
+      : `${originalPerformance.toLocaleString("ja-JP")} → ${recalculatedPerformance.toLocaleString("ja-JP")}`;
+    if (row.PerformanceDifference > 0) performanceCell.classList.add("positive");
+    if (row.PerformanceDifference < 0) performanceCell.classList.add("negative");
     const officialCell = document.createElement("td");
     officialCell.textContent = Number(row.NewRating).toLocaleString("ja-JP");
     const recalculatedCell = document.createElement("td");
@@ -213,13 +240,20 @@ function drawChart(rows) {
   chartDescription.textContent = `${formatDate(rows[0].StartTime)}から${formatDate(rows.at(-1).StartTime)}まで。再集計レートは${rows.at(-1).RecalculatedRating}、公式レートは${rows.at(-1).NewRating}です。`;
 }
 
-function render(user, history) {
-  const rows = recalculateHistory(history);
+function render(user, historyData, recalculated) {
+  const rows = applyRecalculatedData(historyData, recalculated.records);
   if (!rows.length) throw new Error("Algorithm部門のrated参加履歴がありません。");
+  const expected = rows.filter((row) => row.IsRecalculationPeriod);
+  const missing = expected.filter((row) => !row.HasRecalculatedData);
+  if (missing.length) {
+    throw new Error("このユーザーの再計算データは更新待ちです。データ更新後に再度お試しください。");
+  }
   displayedRows = rows;
   renderSummary(user, rows);
   renderTable(rows);
   drawChart(rows);
+  const generated = new Date(recalculated.manifest.generatedAt);
+  document.querySelector("#data-updated").textContent = `再計算データ更新: ${new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short" }).format(generated)}`;
   emptyState.hidden = true;
   result.hidden = false;
 }
@@ -236,8 +270,11 @@ async function search(rawUser) {
   setStatus("loading-message", `${user} の公開履歴を取得しています…`);
   result.hidden = true;
   try {
-    const historyData = await fetchHistory(user);
-    render(user, historyData);
+    const [historyData, recalculated] = await Promise.all([
+      fetchHistory(user),
+      fetchRecalculatedUser(user),
+    ]);
+    render(user, historyData, recalculated);
     saveRecentUser(user);
     setStatus("success", `${user} のレートを再集計しました。`);
     const url = new URL(location.href);

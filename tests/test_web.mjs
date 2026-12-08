@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   adjustLowRating,
+  applyRecalculatedData,
   algorithmHistory,
   calculateRating,
   participationPenalty,
@@ -25,5 +26,11 @@ const replayed = recalculateHistory(fixture);
 assert.equal(replayed[0].RecalculatedRating, 147);
 assert.equal(replayed[0].Difference, 0);
 assert.equal(replayed[0].IsRecalculationPeriod, true);
+
+const applied = applyRecalculatedData(fixture, [
+  { c: "", r: 200, p: 1300, i: 1300 },
+]);
+assert.equal(applied[0].RecalculatedRating, 147);
+assert.equal(applied[0].HasRecalculatedData, false);
 
 console.log("Web rating tests passed");

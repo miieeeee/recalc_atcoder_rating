@@ -93,6 +93,25 @@ class AtCoderClient:
             f"https://atcoder.jp/contests/{quote(contest_id)}/standings/json",
         )
 
+    def public_results(self, contest_id: str) -> dict[str, Any]:
+        """Return ac-predictor's current result snapshot in standings shape."""
+
+        rows = self._cached_json(
+            Path("results") / f"{contest_id}.json",
+            f"https://data.ac-predictor.com/results/{quote(contest_id)}.json",
+        )
+        return {
+            "StandingsData": [
+                {
+                    "UserScreenName": row.get("UserScreenName"),
+                    "Rank": row.get("Place"),
+                    "OldRating": row.get("OldRating", 0),
+                    "IsRated": row.get("IsRated", False),
+                }
+                for row in rows
+            ]
+        }
+
     def history(self, user: str) -> list[dict[str, Any]]:
         # AtCoder handles are restricted, but quoting also keeps cache paths safe.
         encoded = quote(user, safe="")

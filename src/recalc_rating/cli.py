@@ -14,6 +14,7 @@ from .archive import parse_archive
 from .client import AtCoderClient, FetchError, load_cookie
 from .models import Contest, parse_standings
 from .recalculate import RatingChange, replay
+from .webdata import write_web_data
 
 
 def discover_contests(client: AtCoderClient, anchor: str) -> list[Contest]:
@@ -67,6 +68,36 @@ def fetch_inputs(
     print(f"rating histories: {total} users", file=sys.stderr)
     with ThreadPoolExecutor(max_workers=workers) as executor:
         futures = {executor.submit(client.history, user): user for user in users}
+        for index, future in enumerate(as_completed(futures), 1):
+            user = futures[future]
+            histories[user] = future.result()
+            if index == total or index % 250 == 0:
+                print(f"  {index}/{total}", file=sys.stderr)
+    return standings, histories
+
+
+def fetch_public_inputs(
+    result_client: AtCoderClient,
+    history_client: AtCoderClient,
+    contests: list[Contest],
+    workers: int,
+) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    standings: dict[str, dict[str, Any]] = {}
+    users: set[str] = set()
+    for index, contest in enumerate(contests, 1):
+        print(
+            f"[{index}/{len(contests)}] public results: {contest.contest_id}",
+            file=sys.stderr,
+        )
+        payload = result_client.public_results(contest.contest_id)
+        standings[contest.contest_id] = payload
+        users.update(row.user for row in parse_standings(payload) if row.is_rated)
+
+    histories: dict[str, list[dict[str, Any]]] = {}
+    total = len(users)
+    print(f"baseline histories: {total} users", file=sys.stderr)
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = {executor.submit(history_client.history, user): user for user in users}
         for index, future in enumerate(as_completed(futures), 1):
             user = futures[future]
             histories[user] = future.result()
@@ -184,6 +215,37 @@ def command_verify(args: argparse.Namespace) -> int:
     return 1 if mismatches else 0
 
 
+def command_build_web_data(args: argparse.Namespace) -> int:
+    # Result/archive snapshots must be fresh; pre-ABC430 history cache is immutable.
+    result_client = AtCoderClient(
+        args.cache_dir,
+        refresh=True,
+        interval=args.interval,
+    )
+    history_client = AtCoderClient(
+        args.cache_dir,
+        refresh=False,
+        interval=args.interval,
+    )
+    contests = discover_contests(result_client, args.from_contest)
+    print(f"selected {len(contests)} contests from {args.from_contest}", file=sys.stderr)
+    standings, histories = fetch_public_inputs(
+        result_client, history_client, contests, args.workers
+    )
+    changes = replay(contests, standings, histories, modern_center=True)
+    write_web_data(
+        args.output_dir,
+        changes,
+        contest_count=len(contests),
+        from_contest=args.from_contest,
+    )
+    print(
+        f"wrote web data for {len(histories)} users to {args.output_dir}",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="recalc-rating",
@@ -208,6 +270,15 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("contest_id")
     add_common_options(verify)
     verify.set_defaults(handler=command_verify)
+
+    web_data = commands.add_parser(
+        "build-web-data",
+        help="replay current public results and generate GitHub Pages data",
+    )
+    web_data.add_argument("--from", dest="from_contest", default="abc430")
+    web_data.add_argument("--output-dir", type=Path, default=Path("docs/data"))
+    add_common_options(web_data)
+    web_data.set_defaults(handler=command_build_web_data)
     return parser
 
 
