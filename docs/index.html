@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="AtCoderの公開履歴からAlgorithmレートを再集計し、公式値との差と推移グラフを確認できます。">
+    <meta name="theme-color" content="#08111f">
+    <title>AtCoder Rating Replay</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="AtCoder Rating Replay ホーム">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Rating Replay</span>
+      </a>
+      <a class="source-link" href="https://github.com/miieeeee/recalc_atcoder_rating" target="_blank" rel="noreferrer">Source on GitHub</a>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <p class="eyebrow">ATCODER ALGORITHM RATING</p>
+        <h1 id="hero-title">レートの軌跡を、<br><span>もう一度計算する。</span></h1>
+        <p class="hero-copy">ユーザー名を入力するだけで、公開Performanceからレートを再集計。ABC430以降の履歴と公式値との差を、グラフで確認できます。</p>
+
+        <form id="search-form" class="search" novalidate>
+          <label for="username">AtCoder ユーザー名</label>
+          <div class="search-row">
+            <div class="input-wrap">
+              <span aria-hidden="true">@</span>
+              <input id="username" name="username" inputmode="text" autocomplete="off" maxlength="32" placeholder="tourist" required>
+            </div>
+            <button id="submit-button" type="submit"><i aria-hidden="true"></i><span>再計算する</span></button>
+          </div>
+        </form>
+        <div id="recent-searches" class="recent" aria-label="最近検索したユーザー"></div>
+        <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+      </section>
+
+      <section id="empty-state" class="empty-state" aria-label="使い方">
+        <div class="formula-card">
+          <span class="formula-label">RATING MODEL</span>
+          <div class="formula" aria-label="新しいパフォーマンスほど大きい重みで計算">P<sub>now</sub> × 1.0 <span>+</span> P<sub>prev</sub> × 0.9 <span>+</span> …</div>
+          <p>新しい成績ほど強く反映し、参加回数補正と低レート補正を適用します。</p>
+        </div>
+        <div class="steps">
+          <article><span>01</span><h2>履歴を取得</h2><p>公開されているAlgorithm部門のrated履歴だけを読み込みます。</p></article>
+          <article><span>02</span><h2>公式式で再集計</h2><p>Performanceを時系列順に積み上げ、各時点のレートを求めます。</p></article>
+          <article><span>03</span><h2>差分を可視化</h2><p>公式レートと再集計値をグラフとコンテスト一覧で比較します。</p></article>
+        </div>
+      </section>
+
+      <section id="result" class="result" hidden aria-labelledby="result-title">
+        <div class="result-heading">
+          <div>
+            <p class="eyebrow">RECALCULATED PROFILE</p>
+            <h2 id="result-title"><span id="result-user"></span><small>さんの再集計</small></h2>
+          </div>
+          <a id="result-user-link" class="profile-link" target="_blank" rel="noreferrer">AtCoderプロフィール</a>
+        </div>
+
+        <div class="metrics">
+          <article class="metric primary"><p>再集計レート</p><strong id="current-rating">—</strong><small>最新Performanceまで</small></article>
+          <article class="metric"><p>公式レート</p><strong id="official-rating">—</strong><small>公開履歴の最新値</small></article>
+          <article class="metric"><p>公式値との差</p><strong id="rating-difference" class="difference">—</strong><small>再集計 − 公式</small></article>
+          <article class="metric"><p>Rated参加</p><strong id="contest-count">—</strong><small>Algorithm部門</small></article>
+        </div>
+
+        <article class="panel chart-panel">
+          <div class="panel-heading">
+            <div><p class="panel-kicker">RATING HISTORY</p><h3>レート推移</h3></div>
+            <div class="legend"><span class="recalculated">再集計</span><span class="official">公式</span><span class="period">ABC430以降</span></div>
+          </div>
+          <canvas id="rating-chart" role="img" aria-describedby="chart-description"></canvas>
+          <p id="chart-description" class="sr-only"></p>
+        </article>
+
+        <div class="target-summary">
+          <div><p>ABC430以降のRated参加</p><strong><span id="target-count">0</span> contests</strong></div>
+          <div><p>対象期間の最新コンテスト</p><strong id="latest-contest">—</strong><small id="latest-contest-date"></small></div>
+        </div>
+
+        <article class="panel history-panel">
+          <div class="panel-heading"><div><p class="panel-kicker">CONTEST LOG</p><h3>コンテスト履歴</h3></div><p>水色の行はABC430以降</p></div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>コンテスト</th><th>Performance</th><th>公式</th><th>再集計</th><th>差</th></tr></thead>
+              <tbody id="history-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="notice" aria-labelledby="notice-title">
+        <span aria-hidden="true">i</span>
+        <div><h2 id="notice-title">このサイトの計算範囲</h2><p>取得時点で公開されているPerformanceを公式式で再集計します。BAN・退会者を除いた順位表から内部パフォーマンスそのものを再生成する完全再計算は、リポジトリのCLI版を使用してください。データ取得にはAtCoder Problemsの公開プロキシを利用しています。</p></div>
+      </section>
+    </main>
+
+    <footer><p>Unofficial tool. Not affiliated with AtCoder Inc.</p><p>Recalculation period starts at <time datetime="2025-11-01">ABC430 · 2025.11.01</time></p></footer>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>
+
